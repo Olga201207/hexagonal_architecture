@@ -1,0 +1,107 @@
+diff --git a/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockUseCase.java b/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockUseCase.java
+index 5275fe5..219e302 100644
+--- a/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockUseCase.java
++++ b/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockUseCase.java
+@@ -2,6 +2,7 @@ package com.example.inventory.chapter04.application.port.in;
+ 
+ import com.example.inventory.chapter04.domain.IdempotencyKeyConflictException;
+ import com.example.inventory.chapter04.domain.InsufficientStockException;
++import com.example.inventory.chapter04.domain.ShipmentLimitExceededException;
+ import com.example.inventory.chapter04.domain.StockNotFoundException;
+ 
+ public interface TransferStockUseCase {
+@@ -12,6 +13,7 @@ public interface TransferStockUseCase {
+      *
+      * @throws StockNotFoundException 어느 한쪽 창고가 그 SKU를 취급하지 않을 때
+      * @throws InsufficientStockException 출고 창고의 보유 수량이 모자랄 때
++     * @throws ShipmentLimitExceededException 한 번에 내보낼 수 있는 수량을 넘었을 때
+      * @throws IdempotencyKeyConflictException 같은 멱등키가 다른 내용의 요청에 이미 쓰였을 때
+      */
+     TransferStockResult transfer(TransferStockCommand command);
+diff --git a/src/main/java/com/example/inventory/chapter04/domain/ShipmentLimitExceededException.java b/src/main/java/com/example/inventory/chapter04/domain/ShipmentLimitExceededException.java
+new file mode 100644
+index 0000000..c62ae88
+--- /dev/null
++++ b/src/main/java/com/example/inventory/chapter04/domain/ShipmentLimitExceededException.java
+@@ -0,0 +1,9 @@
++package com.example.inventory.chapter04.domain;
++
++public class ShipmentLimitExceededException extends InventoryException {
++
++    ShipmentLimitExceededException(StockId stockId, Quantity requested, Quantity limit) {
++        super("한 번에 내보낼 수 있는 수량을 넘었습니다: 창고=%s, SKU=%s, 요청=%d, 한도=%d".formatted(
++                stockId.warehouseId().value(), stockId.sku().value(), requested.value(), limit.value()));
++    }
++}
+diff --git a/src/main/java/com/example/inventory/chapter04/domain/Stock.java b/src/main/java/com/example/inventory/chapter04/domain/Stock.java
+index 10bd5c1..0fc1f40 100644
+--- a/src/main/java/com/example/inventory/chapter04/domain/Stock.java
++++ b/src/main/java/com/example/inventory/chapter04/domain/Stock.java
+@@ -2,9 +2,11 @@ package com.example.inventory.chapter04.domain;
+ 
+ import java.util.Objects;
+ 
+-/** 한 창고가 보유한 한 SKU의 재고. "보유 수량보다 많이 내보낼 수 없다"는 규칙을 지킨다. */
++/** 한 창고가 보유한 한 SKU의 재고. "보유 수량보다 많이, 한 번에 1,000개 넘게 내보낼 수 없다"는 규칙을 지킨다. */
+ public class Stock {
+ 
++    private static final Quantity MAX_SHIPMENT = new Quantity(1_000);
++
+     private final StockId id;
+     private Quantity onHand;
+ 
+@@ -20,6 +22,9 @@ public class Stock {
+ 
+     /** 다른 창고로 내보낸다. */
+     public void ship(Quantity quantity) {
++        if (MAX_SHIPMENT.isLessThan(quantity)) {
++            throw new ShipmentLimitExceededException(id, quantity, MAX_SHIPMENT);
++        }
+         if (onHand.isLessThan(quantity)) {
+             throw new InsufficientStockException(id, quantity, onHand);
+         }
+diff --git a/src/main/java/com/example/inventory/chapter05/adapter/in/web/WebExceptionHandler.java b/src/main/java/com/example/inventory/chapter05/adapter/in/web/WebExceptionHandler.java
+index ff43f52..e754f9d 100644
+--- a/src/main/java/com/example/inventory/chapter05/adapter/in/web/WebExceptionHandler.java
++++ b/src/main/java/com/example/inventory/chapter05/adapter/in/web/WebExceptionHandler.java
+@@ -3,6 +3,7 @@ package com.example.inventory.chapter05.adapter.in.web;
+ import com.example.inventory.chapter04.application.port.in.InvalidCommandException;
+ import com.example.inventory.chapter04.domain.IdempotencyKeyConflictException;
+ import com.example.inventory.chapter04.domain.InsufficientStockException;
++import com.example.inventory.chapter04.domain.ShipmentLimitExceededException;
+ import com.example.inventory.chapter04.domain.StockNotFoundException;
+ import java.net.URI;
+ import java.util.List;
+@@ -53,6 +54,11 @@ class WebExceptionHandler extends ResponseEntityExceptionHandler {
+         return problem;
+     }
+ 
++    @ExceptionHandler
++    ProblemDetail handle(ShipmentLimitExceededException e) {
++        return problem(HttpStatus.CONFLICT, "shipment-limit-exceeded", "이동 한도 초과", e.getMessage());
++    }
++
+     @ExceptionHandler
+     ProblemDetail handle(IdempotencyKeyConflictException e) {
+         return problem(HttpStatus.UNPROCESSABLE_CONTENT, "idempotency-key-conflict", "멱등키 충돌", e.getMessage());
+diff --git a/src/test/java/com/example/inventory/chapter04/domain/StockTest.java b/src/test/java/com/example/inventory/chapter04/domain/StockTest.java
+index c3a4855..cbe8bc8 100644
+--- a/src/test/java/com/example/inventory/chapter04/domain/StockTest.java
++++ b/src/test/java/com/example/inventory/chapter04/domain/StockTest.java
+@@ -53,4 +53,16 @@ class StockTest {
+         assertThatThrownBy(() -> stock.receive(new Quantity(1))).isInstanceOf(ArithmeticException.class);
+         assertThat(stock.onHand()).isEqualTo(new Quantity(Long.MAX_VALUE));
+     }
++
++    @Test
++    @DisplayName("한 번에 1,000개까지 내보내고 그보다 많으면 거절한다")
++    void limitsSingleShipment() {
++        Stock stock = Stock.restore(ID, new Quantity(5_000));
++
++        assertThatThrownBy(() -> stock.ship(new Quantity(1_001))).isInstanceOf(ShipmentLimitExceededException.class);
++        assertThat(stock.onHand()).isEqualTo(new Quantity(5_000));
++
++        stock.ship(new Quantity(1_000));
++        assertThat(stock.onHand()).isEqualTo(new Quantity(4_000));
++    }
+ }

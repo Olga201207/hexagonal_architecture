@@ -1,0 +1,357 @@
+diff --git a/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockCommand.java b/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockCommand.java
+index 08b376d..754b4a3 100644
+--- a/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockCommand.java
++++ b/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockCommand.java
+@@ -5,13 +5,14 @@ import com.example.inventory.chapter04.domain.Quantity;
+ import com.example.inventory.chapter04.domain.Sku;
+ import com.example.inventory.chapter04.domain.WarehouseId;
+ 
+-/** 재고 이동 요청. 생성에 성공했다면 유스케이스를 실행할 수 있는 입력이다. */
++/** 재고 이동 요청. 생성에 성공했다면 유스케이스를 실행할 수 있는 입력이다. 메모는 없어도 된다. */
+ public record TransferStockCommand(
+         IdempotencyKey idempotencyKey,
+         Sku sku,
+         WarehouseId from,
+         WarehouseId to,
+-        Quantity quantity) {
++        Quantity quantity,
++        String memo) {
+ 
+     public TransferStockCommand {
+         requirePresent(idempotencyKey, "멱등키");
+diff --git a/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockResult.java b/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockResult.java
+index af38503..3fe8b29 100644
+--- a/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockResult.java
++++ b/src/main/java/com/example/inventory/chapter04/application/port/in/TransferStockResult.java
+@@ -3,5 +3,5 @@ package com.example.inventory.chapter04.application.port.in;
+ import com.example.inventory.chapter04.domain.StockTransferId;
+ import java.time.Instant;
+ 
+-public record TransferStockResult(StockTransferId transferId, Instant transferredAt) {
++public record TransferStockResult(StockTransferId transferId, Instant transferredAt, String memo) {
+ }
+diff --git a/src/main/java/com/example/inventory/chapter04/application/service/TransferStockService.java b/src/main/java/com/example/inventory/chapter04/application/service/TransferStockService.java
+index 4e46b20..1debc77 100644
+--- a/src/main/java/com/example/inventory/chapter04/application/service/TransferStockService.java
++++ b/src/main/java/com/example/inventory/chapter04/application/service/TransferStockService.java
+@@ -52,7 +52,7 @@ class TransferStockService implements TransferStockUseCase {
+                 loadStockTransferPort.findByIdempotencyKey(command.idempotencyKey());
+         if (previous.isPresent()) {
+             previous.get().ensureSameRequest(
+-                    command.sku(), command.from(), command.to(), command.quantity());
++                    command.sku(), command.from(), command.to(), command.quantity(), command.memo());
+             return toResult(previous.get());
+         }
+ 
+@@ -66,7 +66,8 @@ class TransferStockService implements TransferStockUseCase {
+                 command.from(),
+                 command.to(),
+                 command.quantity(),
+-                clock.instant());
++                clock.instant(),
++                command.memo());
+ 
+         saveStockPort.save(stocks.source());
+         saveStockPort.save(stocks.destination());
+@@ -91,7 +92,7 @@ class TransferStockService implements TransferStockUseCase {
+     }
+ 
+     private static TransferStockResult toResult(StockTransfer transfer) {
+-        return new TransferStockResult(transfer.id(), transfer.transferredAt());
++        return new TransferStockResult(transfer.id(), transfer.transferredAt(), transfer.memo());
+     }
+ 
+     private record LockedStocks(Stock source, Stock destination) {
+diff --git a/src/main/java/com/example/inventory/chapter04/domain/StockTransfer.java b/src/main/java/com/example/inventory/chapter04/domain/StockTransfer.java
+index fdcd785..66882ea 100644
+--- a/src/main/java/com/example/inventory/chapter04/domain/StockTransfer.java
++++ b/src/main/java/com/example/inventory/chapter04/domain/StockTransfer.java
+@@ -3,7 +3,7 @@ package com.example.inventory.chapter04.domain;
+ import java.time.Instant;
+ import java.util.Objects;
+ 
+-/** 완료된 재고 이동의 기록. 만들어진 뒤에는 바뀌지 않는다. */
++/** 완료된 재고 이동의 기록. 메모는 없으면 null이다. 만들어진 뒤에는 바뀌지 않는다. */
+ public record StockTransfer(
+         StockTransferId id,
+         IdempotencyKey idempotencyKey,
+@@ -11,7 +11,8 @@ public record StockTransfer(
+         WarehouseId from,
+         WarehouseId to,
+         Quantity quantity,
+-        Instant transferredAt) {
++        Instant transferredAt,
++        String memo) {
+ 
+     public StockTransfer {
+         Objects.requireNonNull(id, "id");
+@@ -24,11 +25,12 @@ public record StockTransfer(
+     }
+ 
+     /** 같은 멱등키로 다시 들어온 요청이 처음 요청과 같은 내용인지 확인한다. */
+-    public void ensureSameRequest(Sku sku, WarehouseId from, WarehouseId to, Quantity quantity) {
++    public void ensureSameRequest(Sku sku, WarehouseId from, WarehouseId to, Quantity quantity, String memo) {
+         boolean same = this.sku.equals(sku)
+                 && this.from.equals(from)
+                 && this.to.equals(to)
+-                && this.quantity.equals(quantity);
++                && this.quantity.equals(quantity)
++                && Objects.equals(this.memo, memo);
+         if (!same) {
+             throw new IdempotencyKeyConflictException(idempotencyKey);
+         }
+diff --git a/src/main/java/com/example/inventory/chapter05/adapter/in/web/TransferStockRequest.java b/src/main/java/com/example/inventory/chapter05/adapter/in/web/TransferStockRequest.java
+index 86a95db..3124fc7 100644
+--- a/src/main/java/com/example/inventory/chapter05/adapter/in/web/TransferStockRequest.java
++++ b/src/main/java/com/example/inventory/chapter05/adapter/in/web/TransferStockRequest.java
+@@ -8,6 +8,7 @@ import com.example.inventory.chapter04.domain.WarehouseId;
+ import jakarta.validation.constraints.NotNull;
+ import jakarta.validation.constraints.Pattern;
+ import jakarta.validation.constraints.Positive;
++import jakarta.validation.constraints.Size;
+ 
+ /** quantity는 래퍼 타입이다. 원시 타입이면 빠진 값과 0을 구분할 수 없다. */
+ record TransferStockRequest(
+@@ -21,7 +22,9 @@ record TransferStockRequest(
+         @Pattern(regexp = InputFormat.CODE, message = InputFormat.CODE_MESSAGE) String sku,
+ 
+         @NotNull(message = "필수입니다.")
+-        @Positive(message = "1 이상이어야 합니다.") Long quantity
++        @Positive(message = "1 이상이어야 합니다.") Long quantity,
++
++        @Size(max = 200, message = "200자까지입니다.") String memo
+ ) {
+ 
+     TransferStockCommand toCommand(String idempotencyKey) {
+@@ -30,6 +33,7 @@ record TransferStockRequest(
+                 new Sku(sku),
+                 new WarehouseId(fromWarehouseId),
+                 new WarehouseId(toWarehouseId),
+-                new Quantity(quantity));
++                new Quantity(quantity),
++                memo);
+     }
+ }
+diff --git a/src/main/java/com/example/inventory/chapter05/adapter/in/web/TransferStockResponse.java b/src/main/java/com/example/inventory/chapter05/adapter/in/web/TransferStockResponse.java
+index 6c56c66..73e7fbc 100644
+--- a/src/main/java/com/example/inventory/chapter05/adapter/in/web/TransferStockResponse.java
++++ b/src/main/java/com/example/inventory/chapter05/adapter/in/web/TransferStockResponse.java
+@@ -4,9 +4,9 @@ import com.example.inventory.chapter04.application.port.in.TransferStockResult;
+ import java.time.Instant;
+ import java.util.UUID;
+ 
+-record TransferStockResponse(UUID transferId, Instant transferredAt) {
++record TransferStockResponse(UUID transferId, Instant transferredAt, String memo) {
+ 
+     static TransferStockResponse from(TransferStockResult result) {
+-        return new TransferStockResponse(result.transferId().value(), result.transferredAt());
++        return new TransferStockResponse(result.transferId().value(), result.transferredAt(), result.memo());
+     }
+ }
+diff --git a/src/main/java/com/example/inventory/chapter06/adapter/out/persistence/StockPersistenceMapper.java b/src/main/java/com/example/inventory/chapter06/adapter/out/persistence/StockPersistenceMapper.java
+index a6baa07..12f9bbd 100644
+--- a/src/main/java/com/example/inventory/chapter06/adapter/out/persistence/StockPersistenceMapper.java
++++ b/src/main/java/com/example/inventory/chapter06/adapter/out/persistence/StockPersistenceMapper.java
+@@ -32,7 +32,8 @@ class StockPersistenceMapper {
+                 new WarehouseId(entity.getFromWarehouseId()),
+                 new WarehouseId(entity.getToWarehouseId()),
+                 new Quantity(entity.getQuantity()),
+-                entity.getTransferredAt());
++                entity.getTransferredAt(),
++                entity.getMemo());
+     }
+ 
+     StockTransferJpaEntity toNewEntity(StockTransfer transfer) {
+@@ -43,6 +44,7 @@ class StockPersistenceMapper {
+                 transfer.to().value(),
+                 transfer.sku().value(),
+                 transfer.quantity().value(),
+-                transfer.transferredAt());
++                transfer.transferredAt(),
++                transfer.memo());
+     }
+ }
+diff --git a/src/main/java/com/example/inventory/chapter06/adapter/out/persistence/StockTransferJpaEntity.java b/src/main/java/com/example/inventory/chapter06/adapter/out/persistence/StockTransferJpaEntity.java
+index e8d1bce..3c16a23 100644
+--- a/src/main/java/com/example/inventory/chapter06/adapter/out/persistence/StockTransferJpaEntity.java
++++ b/src/main/java/com/example/inventory/chapter06/adapter/out/persistence/StockTransferJpaEntity.java
+@@ -41,6 +41,9 @@ class StockTransferJpaEntity implements Persistable<UUID> {
+     @Column(nullable = false, updatable = false)
+     private Instant transferredAt;
+ 
++    @Column(updatable = false, length = 200)
++    private String memo;
++
+     @Transient
+     private boolean isNew = true;
+ 
+@@ -48,7 +51,7 @@ class StockTransferJpaEntity implements Persistable<UUID> {
+     }
+ 
+     StockTransferJpaEntity(UUID id, String idempotencyKey, String fromWarehouseId, String toWarehouseId,
+-            String sku, long quantity, Instant transferredAt) {
++            String sku, long quantity, Instant transferredAt, String memo) {
+         this.id = id;
+         this.idempotencyKey = idempotencyKey;
+         this.fromWarehouseId = fromWarehouseId;
+@@ -56,6 +59,7 @@ class StockTransferJpaEntity implements Persistable<UUID> {
+         this.sku = sku;
+         this.quantity = quantity;
+         this.transferredAt = transferredAt;
++        this.memo = memo;
+     }
+ 
+     @PostLoad
+@@ -97,4 +101,8 @@ class StockTransferJpaEntity implements Persistable<UUID> {
+     Instant getTransferredAt() {
+         return transferredAt;
+     }
++
++    String getMemo() {
++        return memo;
++    }
+ }
+diff --git a/src/main/resources/chapter06/migration/V2__add_transfer_memo.sql b/src/main/resources/chapter06/migration/V2__add_transfer_memo.sql
+new file mode 100644
+index 0000000..12bca35
+--- /dev/null
++++ b/src/main/resources/chapter06/migration/V2__add_transfer_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE stock_transfer ADD COLUMN memo VARCHAR(200) NULL;
+diff --git a/src/test/java/com/example/inventory/chapter04/application/port/in/TransferStockCommandTest.java b/src/test/java/com/example/inventory/chapter04/application/port/in/TransferStockCommandTest.java
+index 21f1d42..1c3eabf 100644
+--- a/src/test/java/com/example/inventory/chapter04/application/port/in/TransferStockCommandTest.java
++++ b/src/test/java/com/example/inventory/chapter04/application/port/in/TransferStockCommandTest.java
+@@ -22,29 +22,29 @@ class TransferStockCommandTest {
+     @Test
+     @DisplayName("수량 1부터 만들 수 있다")
+     void acceptsSmallestQuantity() {
+-        assertThatCode(() -> new TransferStockCommand(KEY, SKU, ICN, PUS, ONE)).doesNotThrowAnyException();
++        assertThatCode(() -> new TransferStockCommand(KEY, SKU, ICN, PUS, ONE, null)).doesNotThrowAnyException();
+     }
+ 
+     @Test
+     @DisplayName("수량 0은 거절한다")
+     void rejectsZeroQuantity() {
+-        assertInvalid(() -> new TransferStockCommand(KEY, SKU, ICN, PUS, Quantity.ZERO));
++        assertInvalid(() -> new TransferStockCommand(KEY, SKU, ICN, PUS, Quantity.ZERO, null));
+     }
+ 
+     @Test
+     @DisplayName("같은 창고로는 옮길 수 없다")
+     void rejectsSameWarehouse() {
+-        assertInvalid(() -> new TransferStockCommand(KEY, SKU, ICN, new WarehouseId("ICN-01"), ONE));
++        assertInvalid(() -> new TransferStockCommand(KEY, SKU, ICN, new WarehouseId("ICN-01"), ONE, null));
+     }
+ 
+     @Test
+     @DisplayName("빠진 값이 있으면 거절한다")
+     void rejectsMissingValues() {
+-        assertInvalid(() -> new TransferStockCommand(null, SKU, ICN, PUS, ONE));
+-        assertInvalid(() -> new TransferStockCommand(KEY, null, ICN, PUS, ONE));
+-        assertInvalid(() -> new TransferStockCommand(KEY, SKU, null, PUS, ONE));
+-        assertInvalid(() -> new TransferStockCommand(KEY, SKU, ICN, null, ONE));
+-        assertInvalid(() -> new TransferStockCommand(KEY, SKU, ICN, PUS, null));
++        assertInvalid(() -> new TransferStockCommand(null, SKU, ICN, PUS, ONE, null));
++        assertInvalid(() -> new TransferStockCommand(KEY, null, ICN, PUS, ONE, null));
++        assertInvalid(() -> new TransferStockCommand(KEY, SKU, null, PUS, ONE, null));
++        assertInvalid(() -> new TransferStockCommand(KEY, SKU, ICN, null, ONE, null));
++        assertInvalid(() -> new TransferStockCommand(KEY, SKU, ICN, PUS, null, null));
+     }
+ 
+     private static void assertInvalid(ThrowingCallable creation) {
+diff --git a/src/test/java/com/example/inventory/chapter04/application/service/TransferStockServiceTest.java b/src/test/java/com/example/inventory/chapter04/application/service/TransferStockServiceTest.java
+index f88435e..6959de7 100644
+--- a/src/test/java/com/example/inventory/chapter04/application/service/TransferStockServiceTest.java
++++ b/src/test/java/com/example/inventory/chapter04/application/service/TransferStockServiceTest.java
+@@ -48,8 +48,9 @@ class TransferStockServiceTest {
+ 
+         assertStock(6, 6);
+         assertThat(result.transferredAt()).isEqualTo(NOW);
++        assertThat(result.memo()).isEqualTo("급한 이동");
+         assertThat(inventory.transfers()).containsExactly(new StockTransfer(
+-                result.transferId(), new IdempotencyKey("req-1"), KEYBOARD, ICN, PUS, new Quantity(4), NOW));
++                result.transferId(), new IdempotencyKey("req-1"), KEYBOARD, ICN, PUS, new Quantity(4), NOW, "급한 이동"));
+     }
+ 
+     @Test
+@@ -128,6 +129,6 @@ class TransferStockServiceTest {
+ 
+     private static TransferStockCommand command(String key, WarehouseId from, WarehouseId to, long quantity) {
+         return new TransferStockCommand(
+-                new IdempotencyKey(key), KEYBOARD, from, to, new Quantity(quantity));
++                new IdempotencyKey(key), KEYBOARD, from, to, new Quantity(quantity), "급한 이동");
+     }
+ }
+diff --git a/src/test/java/com/example/inventory/chapter05/adapter/in/web/TransferStockControllerTest.java b/src/test/java/com/example/inventory/chapter05/adapter/in/web/TransferStockControllerTest.java
+index 5800f31..8e6616b 100644
+--- a/src/test/java/com/example/inventory/chapter05/adapter/in/web/TransferStockControllerTest.java
++++ b/src/test/java/com/example/inventory/chapter05/adapter/in/web/TransferStockControllerTest.java
+@@ -53,10 +53,11 @@ class TransferStockControllerTest {
+                 new Sku("SKU-1"),
+                 new WarehouseId("SEOUL-1"),
+                 new WarehouseId("BUSAN-1"),
+-                new Quantity(10));
++                new Quantity(10),
++                "급한 이동");
+         UUID transferId = UUID.fromString("0b0e7c1e-6a51-4f0e-9d0b-1f6d3f1c2a77");
+         given(transferStockUseCase.transfer(expected)).willReturn(
+-                new TransferStockResult(new StockTransferId(transferId), Instant.parse("2026-01-02T03:04:05Z")));
++                new TransferStockResult(new StockTransferId(transferId), Instant.parse("2026-01-02T03:04:05Z"), "급한 이동"));
+ 
+         assertThat(post(VALID_BODY))
+                 .hasStatus(HttpStatus.CREATED)
+@@ -64,7 +65,8 @@ class TransferStockControllerTest {
+                 .isStrictlyEqualTo("""
+                         {
+                           "transferId": "0b0e7c1e-6a51-4f0e-9d0b-1f6d3f1c2a77",
+-                          "transferredAt": "2026-01-02T03:04:05Z"
++                          "transferredAt": "2026-01-02T03:04:05Z",
++                          "memo": "급한 이동"
+                         }
+                         """);
+     }
+@@ -196,7 +198,7 @@ class TransferStockControllerTest {
+ 
+     private static String body(String quantity) {
+         return """
+-                {"fromWarehouseId": "SEOUL-1", "toWarehouseId": "BUSAN-1", "sku": "SKU-1", "quantity": %s}
++                {"fromWarehouseId": "SEOUL-1", "toWarehouseId": "BUSAN-1", "sku": "SKU-1", "quantity": %s, "memo": "급한 이동"}
+                 """.formatted(quantity);
+     }
+ }
+diff --git a/src/test/java/com/example/inventory/chapter06/TransferStockIntegrationTest.java b/src/test/java/com/example/inventory/chapter06/TransferStockIntegrationTest.java
+index f60d88b..10b5e38 100644
+--- a/src/test/java/com/example/inventory/chapter06/TransferStockIntegrationTest.java
++++ b/src/test/java/com/example/inventory/chapter06/TransferStockIntegrationTest.java
+@@ -189,7 +189,7 @@ class TransferStockIntegrationTest {
+ 
+     private static TransferStockCommand command(String key, String from, String to, long quantity) {
+         return new TransferStockCommand(new IdempotencyKey(key), new Sku("KB-87"),
+-                new WarehouseId(from), new WarehouseId(to), new Quantity(quantity));
++                new WarehouseId(from), new WarehouseId(to), new Quantity(quantity), "급한 이동");
+     }
+ 
+     private long onHand(String warehouseId) {
+diff --git a/src/test/java/com/example/inventory/chapter06/adapter/out/persistence/PersistenceAdapterTest.java b/src/test/java/com/example/inventory/chapter06/adapter/out/persistence/PersistenceAdapterTest.java
+index d5e6434..b7be5d8 100644
+--- a/src/test/java/com/example/inventory/chapter06/adapter/out/persistence/PersistenceAdapterTest.java
++++ b/src/test/java/com/example/inventory/chapter06/adapter/out/persistence/PersistenceAdapterTest.java
+@@ -132,7 +132,7 @@ class PersistenceAdapterTest {
+     void 멱등키와_상관없는_제약_위반은_멱등키_충돌로_바꾸지_않는다() {
+         StockTransfer toUnknownWarehouse = new StockTransfer(StockTransferId.generate(),
+                 new IdempotencyKey("Key-1"), KEYBOARD, SEOUL, new WarehouseId("NOWHERE"),
+-                new Quantity(1), Instant.EPOCH);
++                new Quantity(1), Instant.EPOCH, null);
+ 
+         assertThatThrownBy(() -> transferAdapter.save(toUnknownWarehouse))
+                 .isInstanceOf(DataIntegrityViolationException.class);
+@@ -165,7 +165,7 @@ class PersistenceAdapterTest {
+ 
+     private StockTransfer transfer(String key) {
+         return new StockTransfer(StockTransferId.generate(), new IdempotencyKey(key), KEYBOARD, SEOUL, BUSAN,
+-                new Quantity(30), Instant.parse("2026-01-02T03:04:05.123456Z"));
++                new Quantity(30), Instant.parse("2026-01-02T03:04:05.123456Z"), "급한 이동");
+     }
+ 
+     private void flushAndClear() {

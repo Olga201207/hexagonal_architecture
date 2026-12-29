@@ -1,0 +1,122 @@
+diff --git a/src/main/java/com/example/inventory/chapter12/notice/persistence/Notice.java b/src/main/java/com/example/inventory/chapter12/notice/persistence/Notice.java
+index 211b5ec..53b753f 100644
+--- a/src/main/java/com/example/inventory/chapter12/notice/persistence/Notice.java
++++ b/src/main/java/com/example/inventory/chapter12/notice/persistence/Notice.java
+@@ -39,6 +39,11 @@ public class Notice {
+         this.expiresOn = expiresOn;
+     }
+ 
++    /** 만료일 당일까지는 만료가 아니다. */
++    public boolean isExpired(LocalDate today) {
++        return expiresOn.isBefore(today);
++    }
++
+     public Long getId() {
+         return id;
+     }
+diff --git a/src/main/java/com/example/inventory/chapter12/notice/service/NoticeExpiredException.java b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeExpiredException.java
+new file mode 100644
+index 0000000..64b2be6
+--- /dev/null
++++ b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeExpiredException.java
+@@ -0,0 +1,8 @@
++package com.example.inventory.chapter12.notice.service;
++
++public class NoticeExpiredException extends RuntimeException {
++
++    public NoticeExpiredException(long id) {
++        super("만료된 공지는 고칠 수 없습니다: " + id);
++    }
++}
+diff --git a/src/main/java/com/example/inventory/chapter12/notice/service/NoticeService.java b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeService.java
+index 7117ace..9bc9ea4 100644
+--- a/src/main/java/com/example/inventory/chapter12/notice/service/NoticeService.java
++++ b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeService.java
+@@ -26,8 +26,7 @@ public class NoticeService {
+ 
+     @Transactional(readOnly = true)
+     public List<NoticeView> findCurrent() {
+-        LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
+-        return noticeRepository.findByExpiresOnGreaterThanEqualOrderByIdDesc(today).stream()
++        return noticeRepository.findByExpiresOnGreaterThanEqualOrderByIdDesc(today()).stream()
+                 .map(NoticeView::from)
+                 .toList();
+     }
+@@ -43,6 +42,9 @@ public class NoticeService {
+ 
+     public NoticeView edit(long id, NoticeForm form) {
+         Notice notice = find(id);
++        if (notice.isExpired(today())) {
++            throw new NoticeExpiredException(id);
++        }
+         notice.edit(form.title(), form.body(), form.expiresOn());
+         return NoticeView.from(notice);
+     }
+@@ -51,6 +53,10 @@ public class NoticeService {
+         noticeRepository.delete(find(id));
+     }
+ 
++    private LocalDate today() {
++        return LocalDate.now(clock.withZone(BUSINESS_ZONE));
++    }
++
+     private Notice find(long id) {
+         return noticeRepository.findById(id).orElseThrow(() -> new NoticeNotFoundException(id));
+     }
+diff --git a/src/main/java/com/example/inventory/chapter12/notice/web/NoticeController.java b/src/main/java/com/example/inventory/chapter12/notice/web/NoticeController.java
+index 2535ada..9e9f44b 100644
+--- a/src/main/java/com/example/inventory/chapter12/notice/web/NoticeController.java
++++ b/src/main/java/com/example/inventory/chapter12/notice/web/NoticeController.java
+@@ -1,5 +1,6 @@
+ package com.example.inventory.chapter12.notice.web;
+ 
++import com.example.inventory.chapter12.notice.service.NoticeExpiredException;
+ import com.example.inventory.chapter12.notice.service.NoticeForm;
+ import com.example.inventory.chapter12.notice.service.NoticeNotFoundException;
+ import com.example.inventory.chapter12.notice.service.NoticeService;
+@@ -65,4 +66,12 @@ class NoticeController {
+         problem.setTitle("공지 없음");
+         return problem;
+     }
++
++    @ExceptionHandler
++    ProblemDetail handle(NoticeExpiredException e) {
++        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
++        problem.setType(URI.create("/problems/notice-expired"));
++        problem.setTitle("만료된 공지");
++        return problem;
++    }
+ }
+diff --git a/src/test/java/com/example/inventory/chapter12/notice/service/NoticeServiceTest.java b/src/test/java/com/example/inventory/chapter12/notice/service/NoticeServiceTest.java
+index e55be6a..6d3d9ef 100644
+--- a/src/test/java/com/example/inventory/chapter12/notice/service/NoticeServiceTest.java
++++ b/src/test/java/com/example/inventory/chapter12/notice/service/NoticeServiceTest.java
+@@ -1,6 +1,7 @@
+ package com.example.inventory.chapter12.notice.service;
+ 
+ import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
+ 
+ import com.example.inventory.chapter12.notice.persistence.Notice;
+ import com.example.inventory.chapter12.notice.persistence.NoticeRepository;
+@@ -51,4 +52,20 @@ class NoticeServiceTest {
+     private void save(String title, LocalDate expiresOn) {
+         noticeRepository.save(new Notice(title, "본문", expiresOn));
+     }
++
++    @Test
++    void 만료일_당일까지만_고칠_수_있다() {
++        save("오늘 만료", LocalDate.of(2026, 1, 15));
++        save("어제 만료", LocalDate.of(2026, 1, 14));
++        NoticeForm form = new NoticeForm("수정", "본문", LocalDate.of(2026, 1, 31));
++
++        assertThat(noticeService.edit(idOf("오늘 만료"), form).title()).isEqualTo("수정");
++        assertThatThrownBy(() -> noticeService.edit(idOf("어제 만료"), form)).isInstanceOf(NoticeExpiredException.class);
++    }
++
++    private long idOf(String title) {
++        return noticeRepository.findAll().stream()
++                .filter(notice -> notice.getTitle().equals(title))
++                .findFirst().orElseThrow().getId();
++    }
+ }
