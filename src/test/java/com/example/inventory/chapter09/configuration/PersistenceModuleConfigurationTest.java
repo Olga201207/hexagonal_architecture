@@ -18,6 +18,7 @@ import com.example.inventory.chapter09.support.MySqlTestConfiguration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -29,6 +30,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
 /** 영속성 모듈 설정 하나만 불러온다. {@code @DataJpaTest}는 DB 자동 설정과 테스트마다의 롤백을 맡는다. */
+@Tag("integration")
 @DataJpaTest
 @ContextConfiguration(classes = {PersistenceModuleConfiguration.class, MySqlTestConfiguration.class})
 @ActiveProfiles({"chapter09", "local"})

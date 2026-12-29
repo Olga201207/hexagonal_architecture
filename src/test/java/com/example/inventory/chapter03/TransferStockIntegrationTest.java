@@ -11,6 +11,7 @@ import com.example.inventory.chapter03.domain.Sku;
 import com.example.inventory.chapter03.domain.Stock;
 import com.example.inventory.chapter03.domain.WarehouseId;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -23,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** package-private 구현체를 스프링이 공개 포트에 연결하는지 요청부터 DB까지 확인한다. */
+@Tag("integration")
 @SpringBootTest
 @ActiveProfiles("chapter03")
 @AutoConfigureMockMvc

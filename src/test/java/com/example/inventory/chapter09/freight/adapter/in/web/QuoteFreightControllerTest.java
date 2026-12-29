@@ -9,6 +9,7 @@ import com.example.inventory.chapter04.application.port.in.GetStockLevelQuery;
 import com.example.inventory.chapter04.application.port.in.TransferStockUseCase;
 import com.example.inventory.chapter09.freight.application.port.in.FreightRateUnavailableException;
 import com.example.inventory.chapter09.freight.application.port.in.QuoteFreightUseCase;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -19,6 +20,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /** 웹만 띄우는 테스트. 5장의 공통 예외 핸들러와 함께 있을 때의 우선순위를 보려고 웹 모듈도 불러온다. */
+@Tag("integration")
 @WebMvcTest(QuoteFreightController.class)
 @Import(WebModuleConfiguration.class)
 @ActiveProfiles("chapter09")

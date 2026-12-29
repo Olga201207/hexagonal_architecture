@@ -19,6 +19,7 @@ import com.example.inventory.chapter04.domain.StockTransferId;
 import com.example.inventory.chapter04.domain.WarehouseId;
 import java.time.Instant;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -31,6 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
+@Tag("integration")
 @WebMvcTest(TransferStockController.class)
 @ActiveProfiles("chapter05")
 class TransferStockControllerTest {

@@ -14,6 +14,7 @@ import com.example.inventory.chapter10.stock.application.port.in.ShipStockUseCas
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 /** 의존 방향을 끊은 뒤에도 두 기능이 이어져 동작하는지 확인한다. */
+@Tag("integration")
 @SpringBootTest
 @ActiveProfiles("chapter10")
 class ReplenishmentFlowTest {

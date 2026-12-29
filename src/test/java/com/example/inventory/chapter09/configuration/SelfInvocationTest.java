@@ -2,6 +2,7 @@ package com.example.inventory.chapter09.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +19,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 스프링은 빈을 감싼 프록시에서 트랜잭션을 시작한다. 같은 객체 안의 호출은 프록시를 거치지 않는다. */
+@Tag("integration")
 @SpringJUnitConfig(SelfInvocationTest.TestConfig.class)
 class SelfInvocationTest {
 

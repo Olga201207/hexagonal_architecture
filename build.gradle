@@ -42,11 +42,29 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
     testImplementation 'org.testcontainers:testcontainers-mysql'
+    // 7장: 외부 API를 흉내 내는 HTTP 서버. 라이브러리 버전이 스프링과 부딪히지 않게 의존성을 품은 standalone을 쓴다.
+    testImplementation 'org.wiremock:wiremock-standalone:3.13.3'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+// 7장: test는 전부 실행하고, 아래 둘은 @Tag("integration")이 있는지로 나눠 실행한다.
+tasks.register('unitTest', Test) {
+    description = '스프링 컨텍스트와 Docker 없이 도는 테스트만 실행한다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { excludeTags 'integration' }
+}
+tasks.register('integrationTest', Test) {
+    description = '스프링 컨텍스트, Docker, 실제 HTTP를 쓰는 테스트만 실행한다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'integration' }
 }
 
 // 실행 클래스가 장마다 따로 있어 bootRun과 bootJar의 대상을 고른다. 예: ./gradlew bootRun -Pchapter=03

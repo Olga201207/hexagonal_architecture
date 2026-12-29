@@ -10,6 +10,7 @@ import com.example.inventory.chapter04.domain.Sku;
 import com.example.inventory.chapter04.domain.StockId;
 import com.example.inventory.chapter04.domain.StockNotFoundException;
 import com.example.inventory.chapter04.domain.WarehouseId;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -19,6 +20,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+@Tag("integration")
 @WebMvcTest(GetStockController.class)
 @ActiveProfiles("chapter05")
 class GetStockControllerTest {

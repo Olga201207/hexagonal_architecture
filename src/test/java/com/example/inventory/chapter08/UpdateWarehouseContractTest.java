@@ -3,6 +3,7 @@ package com.example.inventory.chapter08;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -17,6 +18,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /** 전략이 달라도 밖에서 보이는 동작은 같다. 같은 테스트를 네 전략에 돌린다. */
+@Tag("integration")
 @ParameterizedClass(name = "{0}")
 @ValueSource(strings = {"nomapping", "twoway", "full", "oneway"})
 @SpringBootTest
