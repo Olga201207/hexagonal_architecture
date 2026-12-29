@@ -27,7 +27,7 @@ class UpdateWarehouseService implements UpdateWarehouseUseCase {
     public UpdateWarehouseResult update(UpdateWarehouseCommand command) {
         Warehouse warehouse = loadWarehousePort.findById(command.id())
                 .orElseThrow(() -> new WarehouseNotFoundException(command.id()));
-        warehouse.changeProfile(new WarehouseProfile(command.name()));
+        warehouse.changeProfile(new WarehouseProfile(command.name(), command.alias()));
         saveWarehousePort.save(warehouse);
         return UpdateWarehouseResult.from(warehouse);
     }
