@@ -10,6 +10,8 @@ public interface WarehouseState {
 
     String name();
 
+    String alias();
+
     boolean closed();
 
     List<String> zones();

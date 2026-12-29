@@ -22,7 +22,7 @@ public class Warehouse implements WarehouseState {
 
     /** 엔티티든 다른 모델이든 상태만 읽어 규칙을 가진 도메인 모델로 만든다. */
     public static Warehouse from(WarehouseState state) {
-        return new Warehouse(state.id(), new WarehouseProfile(state.name()), state.closed(), state.zones());
+        return new Warehouse(state.id(), new WarehouseProfile(state.name(), state.alias()), state.closed(), state.zones());
     }
 
     public void changeProfile(WarehouseProfile profile) {
@@ -40,6 +40,11 @@ public class Warehouse implements WarehouseState {
     @Override
     public String name() {
         return profile.name();
+    }
+
+    @Override
+    public String alias() {
+        return profile.alias();
     }
 
     @Override

@@ -27,6 +27,6 @@ class WarehousePersistenceAdapter implements LoadWarehousePort, SaveWarehousePor
     public void save(WarehouseState warehouse) {
         WarehouseJpaEntity entity = repository.findById(warehouse.id().value())
                 .orElseThrow(() -> new WarehouseNotFoundException(warehouse.id()));
-        entity.changeProfile(warehouse.name());
+        entity.changeProfile(warehouse.name(), warehouse.alias());
     }
 }
