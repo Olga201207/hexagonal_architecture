@@ -1,0 +1,11 @@
+package com.example.inventory.chapter08.twoway.domain;
+
+/** 운영자가 바꿀 수 있는 창고 정보. */
+public record WarehouseProfile(String name) {
+
+    public WarehouseProfile {
+        if (name == null || name.isBlank() || name.length() > 100) {
+            throw new IllegalArgumentException("창고 이름은 1~100자여야 합니다");
+        }
+    }
+}

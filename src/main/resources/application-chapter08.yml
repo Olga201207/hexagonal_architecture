@@ -1,0 +1,11 @@
+# 8장만 쓰는 설정. chapter08 프로파일을 켤 때만 읽는다.
+spring:
+  datasource:
+    url: jdbc:h2:mem:chapter08;DB_CLOSE_DELAY=-1
+  flyway:
+    locations: classpath:chapter08/migration
+  jpa:
+    # 켜 두면 응답을 만들 때까지 세션이 열려 있어 지연 로딩 문제가 가려진다.
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
