@@ -1,0 +1,6 @@
+# 5장만 쓰는 설정. chapter05 프로파일을 켤 때만 읽는다.
+spring:
+  jackson:
+    deserialization:
+      # 켜 두면 수량 1.5가 오류 없이 1로 잘려 들어온다.
+      accept-float-as-int: false

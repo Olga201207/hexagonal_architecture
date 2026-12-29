@@ -18,11 +18,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /** package-private 구현체를 스프링이 공개 포트에 연결하는지 요청부터 DB까지 확인한다. */
 @SpringBootTest
+@ActiveProfiles("chapter03")
 @AutoConfigureMockMvc
 class TransferStockIntegrationTest {
 
