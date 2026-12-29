@@ -38,21 +38,34 @@ class UpdateWarehouseContractTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("UPDATE warehouse SET name = '서울 센터' WHERE id = 'SEOUL-1'");
+        jdbcTemplate.update("UPDATE warehouse SET name = '서울 센터', alias = NULL WHERE id = 'SEOUL-1'");
     }
 
     @Test
     void 창고_정보를_바꾸고_바뀐_창고를_응답한다() {
         assertThat(put("SEOUL-1", """
-                {"name": "서울 제2센터"}
+                {"name": "서울 제2센터", "alias": "본점"}
                 """))
                 .hasStatusOk()
                 .bodyJson()
-                .isLenientlyEqualTo("""
-                        {"code": "SEOUL-1", "name": "서울 제2센터", "closed": false, "zones": ["A", "B"]}
+                .isStrictlyEqualTo("""
+                        {"code": "SEOUL-1", "name": "서울 제2센터", "alias": "본점",
+                         "closed": false, "zones": ["A", "B"]}
                         """);
 
         assertThat(nameOf("SEOUL-1")).isEqualTo("서울 제2센터");
+        assertThat(aliasOf("SEOUL-1")).isEqualTo("본점");
+    }
+
+    @Test
+    void 별칭을_보내지_않으면_지운다() {
+        jdbcTemplate.update("UPDATE warehouse SET alias = '본점' WHERE id = 'SEOUL-1'");
+
+        assertThat(put("SEOUL-1", """
+                {"name": "서울 센터"}
+                """)).hasStatusOk();
+
+        assertThat(aliasOf("SEOUL-1")).isNull();
     }
 
     @Test
@@ -76,6 +89,9 @@ class UpdateWarehouseContractTest {
         assertThat(put("SEOUL-1", """
                 {"name": " "}
                 """)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(put("SEOUL-1", """
+                {"name": "서울 센터", "alias": " "}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(put("seoul", """
                 {"name": "서울 센터"}
                 """)).hasStatus(HttpStatus.BAD_REQUEST);
@@ -90,5 +106,9 @@ class UpdateWarehouseContractTest {
 
     private String nameOf(String code) {
         return jdbcTemplate.queryForObject("SELECT name FROM warehouse WHERE id = ?", String.class, code);
+    }
+
+    private String aliasOf(String code) {
+        return jdbcTemplate.queryForObject("SELECT alias FROM warehouse WHERE id = ?", String.class, code);
     }
 }

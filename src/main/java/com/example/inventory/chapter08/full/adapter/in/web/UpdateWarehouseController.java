@@ -14,9 +14,11 @@ import org.springframework.web.bind.annotation.RestController;
 class UpdateWarehouseController {
 
     private final UpdateWarehouseUseCase updateWarehouse;
+    private final UpdateWarehouseResponseMapper responseMapper;
 
-    UpdateWarehouseController(UpdateWarehouseUseCase updateWarehouse) {
+    UpdateWarehouseController(UpdateWarehouseUseCase updateWarehouse, UpdateWarehouseResponseMapper responseMapper) {
         this.updateWarehouse = updateWarehouse;
+        this.responseMapper = responseMapper;
     }
 
     @PutMapping("/full/warehouses/{code}")
@@ -26,6 +28,6 @@ class UpdateWarehouseController {
             String code,
             @Valid @RequestBody UpdateWarehouseRequest request
     ) {
-        return UpdateWarehouseResponse.from(updateWarehouse.update(request.toCommand(new WarehouseId(code))));
+        return responseMapper.toResponse(updateWarehouse.update(request.toCommand(new WarehouseId(code))));
     }
 }
