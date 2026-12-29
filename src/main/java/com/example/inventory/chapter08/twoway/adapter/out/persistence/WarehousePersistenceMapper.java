@@ -11,13 +11,13 @@ class WarehousePersistenceMapper {
     Warehouse toDomain(WarehouseJpaEntity entity) {
         return new Warehouse(
                 new WarehouseId(entity.getId()),
-                new WarehouseProfile(entity.getName()),
+                new WarehouseProfile(entity.getName(), entity.getAlias()),
                 entity.isClosed(),
                 entity.getZones());
     }
 
     /** 관리 중인 엔티티의 값만 바꾼다. UPDATE는 변경 감지가 보낸다. */
     void copyTo(WarehouseJpaEntity entity, Warehouse warehouse) {
-        entity.changeProfile(warehouse.profile().name());
+        entity.changeProfile(warehouse.profile().name(), warehouse.profile().alias());
     }
 }
