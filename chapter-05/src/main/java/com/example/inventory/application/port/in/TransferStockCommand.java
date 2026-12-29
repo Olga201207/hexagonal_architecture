@@ -5,24 +5,31 @@ import com.example.inventory.domain.Quantity;
 import com.example.inventory.domain.Sku;
 import com.example.inventory.domain.WarehouseId;
 
-/** 웹이 아닌 진입점(컨슈머, 스케줄러)에서 만들어도 같은 검증을 거친다. */
+/** 재고 이동 요청. 생성에 성공했다면 유스케이스를 실행할 수 있는 입력이다. */
 public record TransferStockCommand(
         IdempotencyKey idempotencyKey,
         Sku sku,
         WarehouseId from,
         WarehouseId to,
-        Quantity quantity
-) {
+        Quantity quantity) {
 
     public TransferStockCommand {
-        if (idempotencyKey == null || sku == null || from == null || to == null || quantity == null) {
-            throw new InvalidCommandException("재고 이동에 필요한 값이 빠졌습니다.");
-        }
+        requirePresent(idempotencyKey, "멱등키");
+        requirePresent(sku, "SKU");
+        requirePresent(from, "출고 창고");
+        requirePresent(to, "입고 창고");
+        requirePresent(quantity, "수량");
         if (quantity.isZero()) {
-            throw new InvalidCommandException("이동 수량은 1 이상이어야 합니다.");
+            throw new InvalidCommandException("이동 수량은 1 이상이어야 합니다");
         }
         if (from.equals(to)) {
-            throw new InvalidCommandException("출발 창고와 도착 창고는 달라야 합니다.");
+            throw new InvalidCommandException("출고 창고와 입고 창고가 같을 수 없습니다: " + from.value());
+        }
+    }
+
+    private static void requirePresent(Object value, String name) {
+        if (value == null) {
+            throw new InvalidCommandException(name + "이(가) 필요합니다");
         }
     }
 }

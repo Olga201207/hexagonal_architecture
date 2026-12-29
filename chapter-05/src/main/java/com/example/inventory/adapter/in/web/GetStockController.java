@@ -1,8 +1,8 @@
 package com.example.inventory.adapter.in.web;
 
-import com.example.inventory.application.port.in.GetStockQuery;
-import com.example.inventory.domain.Quantity;
+import com.example.inventory.application.port.in.GetStockLevelQuery;
 import com.example.inventory.domain.Sku;
+import com.example.inventory.domain.StockId;
 import com.example.inventory.domain.WarehouseId;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,10 +12,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class GetStockController {
 
-    private final GetStockQuery getStockQuery;
+    private final GetStockLevelQuery getStockLevelQuery;
 
-    GetStockController(GetStockQuery getStockQuery) {
-        this.getStockQuery = getStockQuery;
+    GetStockController(GetStockLevelQuery getStockLevelQuery) {
+        this.getStockLevelQuery = getStockLevelQuery;
     }
 
     @GetMapping("/warehouses/{warehouseId}/stocks/{sku}")
@@ -27,7 +27,7 @@ class GetStockController {
             @Pattern(regexp = InputFormat.CODE, message = InputFormat.CODE_MESSAGE)
             String sku
     ) {
-        Quantity quantity = getStockQuery.getQuantity(new WarehouseId(warehouseId), new Sku(sku));
-        return new StockResponse(warehouseId, sku, quantity.value());
+        StockId stockId = new StockId(new WarehouseId(warehouseId), new Sku(sku));
+        return StockResponse.from(getStockLevelQuery.getStockLevel(stockId));
     }
 }

@@ -30,7 +30,7 @@ Java 21, Spring Boot 4.2.1 기준이다. 유스케이스 구현체가 없으므�
 | 출발 창고와 도착 창고가 같음 | 400 | `/problems/invalid-request` | |
 | 깨진 JSON, 소수 수량, 헤더 없음 | 400 | 스프링 기본값 | |
 | 재고가 없음 | 404 | `/problems/stock-not-found` | |
-| 재고 부족 | 409 | `/problems/insufficient-stock` | `requested`, `available` |
+| 재고 부족 | 409 | `/problems/insufficient-stock` | `requested`, `onHand` |
 | 같은 멱등키를 다른 내용에 사용 | 422 | `/problems/idempotency-key-conflict` | |
 | 예상하지 못한 예외 | 500 | `/problems/internal-error` | |
 
@@ -43,7 +43,7 @@ com.example.inventory
 └── domain                값 객체와 업무 예외
 ```
 
-`application.port.in`과 `domain`은 4장의 계약에 맞춘 최소한의 복사본이다. `GetStockQuery`는 5장에서 추가했다.
+`application.port.in`과 `domain`은 `chapter-04`에서 웹 어댑터에 필요한 파일만 복사했다. 장마다 독립된 빌드이기 때문이다.
 
 ## 설계에서 볼 것
 

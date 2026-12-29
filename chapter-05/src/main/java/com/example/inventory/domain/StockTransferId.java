@@ -6,6 +6,10 @@ import java.util.UUID;
 public record StockTransferId(UUID value) {
 
     public StockTransferId {
-        Objects.requireNonNull(value);
+        Objects.requireNonNull(value, "value");
+    }
+
+    public static StockTransferId generate() {
+        return new StockTransferId(UUID.randomUUID());
     }
 }

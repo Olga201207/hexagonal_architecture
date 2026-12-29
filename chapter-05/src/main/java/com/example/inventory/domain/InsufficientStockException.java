@@ -2,20 +2,27 @@ package com.example.inventory.domain;
 
 public class InsufficientStockException extends InventoryException {
 
+    private final StockId stockId;
     private final Quantity requested;
-    private final Quantity available;
+    private final Quantity onHand;
 
-    public InsufficientStockException(Quantity requested, Quantity available) {
-        super("재고가 부족합니다. 요청 %d, 가능 %d".formatted(requested.value(), available.value()));
+    public InsufficientStockException(StockId stockId, Quantity requested, Quantity onHand) {
+        super("재고가 부족합니다: 창고=%s, SKU=%s, 요청=%d, 보유=%d".formatted(
+                stockId.warehouseId().value(), stockId.sku().value(), requested.value(), onHand.value()));
+        this.stockId = stockId;
         this.requested = requested;
-        this.available = available;
+        this.onHand = onHand;
+    }
+
+    public StockId stockId() {
+        return stockId;
     }
 
     public Quantity requested() {
         return requested;
     }
 
-    public Quantity available() {
-        return available;
+    public Quantity onHand() {
+        return onHand;
     }
 }

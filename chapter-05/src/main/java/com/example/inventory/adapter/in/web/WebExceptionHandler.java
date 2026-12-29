@@ -49,7 +49,7 @@ class WebExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail handle(InsufficientStockException e) {
         ProblemDetail problem = problem(HttpStatus.CONFLICT, "insufficient-stock", "재고 부족", e.getMessage());
         problem.setProperty("requested", e.requested().value());
-        problem.setProperty("available", e.available().value());
+        problem.setProperty("onHand", e.onHand().value());
         return problem;
     }
 

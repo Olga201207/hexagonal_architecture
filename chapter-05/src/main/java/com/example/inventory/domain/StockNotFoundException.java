@@ -2,7 +2,15 @@ package com.example.inventory.domain;
 
 public class StockNotFoundException extends InventoryException {
 
-    public StockNotFoundException(WarehouseId warehouseId, Sku sku) {
-        super("창고 %s에 %s 재고가 없습니다.".formatted(warehouseId.value(), sku.value()));
+    private final StockId stockId;
+
+    public StockNotFoundException(StockId stockId) {
+        super("창고가 취급하지 않는 SKU입니다: 창고=%s, SKU=%s".formatted(
+                stockId.warehouseId().value(), stockId.sku().value()));
+        this.stockId = stockId;
+    }
+
+    public StockId stockId() {
+        return stockId;
     }
 }

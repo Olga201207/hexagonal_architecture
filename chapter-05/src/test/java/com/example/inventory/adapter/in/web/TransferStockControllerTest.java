@@ -13,6 +13,7 @@ import com.example.inventory.domain.IdempotencyKeyConflictException;
 import com.example.inventory.domain.InsufficientStockException;
 import com.example.inventory.domain.Quantity;
 import com.example.inventory.domain.Sku;
+import com.example.inventory.domain.StockId;
 import com.example.inventory.domain.StockNotFoundException;
 import com.example.inventory.domain.StockTransferId;
 import com.example.inventory.domain.WarehouseId;
@@ -32,6 +33,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @WebMvcTest(TransferStockController.class)
 class TransferStockControllerTest {
 
+    private static final StockId STOCK_ID = new StockId(new WarehouseId("SEOUL-1"), new Sku("SKU-1"));
     private static final String VALID_BODY = body("10");
 
     @Autowired
@@ -131,19 +133,18 @@ class TransferStockControllerTest {
 
     @Test
     void 재고가_부족하면_수량_정보를_담아_409를_반환한다() {
-        given(transferStockUseCase.transfer(any())).willThrow(new InsufficientStockException(new Quantity(10), new Quantity(3)));
+        given(transferStockUseCase.transfer(any())).willThrow(new InsufficientStockException(STOCK_ID, new Quantity(10), new Quantity(3)));
 
         MvcTestResult result = post(VALID_BODY);
 
         assertProblem(result, HttpStatus.CONFLICT, "/problems/insufficient-stock");
         assertThat(result).bodyJson().extractingPath("$.requested").isEqualTo(10);
-        assertThat(result).bodyJson().extractingPath("$.available").isEqualTo(3);
+        assertThat(result).bodyJson().extractingPath("$.onHand").isEqualTo(3);
     }
 
     @Test
     void 창고에_재고가_없으면_404를_반환한다() {
-        given(transferStockUseCase.transfer(any())).willThrow(
-                new StockNotFoundException(new WarehouseId("SEOUL-1"), new Sku("SKU-1")));
+        given(transferStockUseCase.transfer(any())).willThrow(new StockNotFoundException(STOCK_ID));
 
         assertProblem(post(VALID_BODY), HttpStatus.NOT_FOUND, "/problems/stock-not-found");
     }

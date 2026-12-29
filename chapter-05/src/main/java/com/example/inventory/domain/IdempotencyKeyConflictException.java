@@ -2,7 +2,14 @@ package com.example.inventory.domain;
 
 public class IdempotencyKeyConflictException extends InventoryException {
 
-    public IdempotencyKeyConflictException(IdempotencyKey key) {
-        super("멱등키 %s은(는) 다른 내용의 요청에 이미 쓰였습니다.".formatted(key.value()));
+    private final IdempotencyKey idempotencyKey;
+
+    public IdempotencyKeyConflictException(IdempotencyKey idempotencyKey) {
+        super("이미 다른 내용의 요청에 쓰인 멱등키입니다: " + idempotencyKey.value());
+        this.idempotencyKey = idempotencyKey;
+    }
+
+    public IdempotencyKey idempotencyKey() {
+        return idempotencyKey;
     }
 }
