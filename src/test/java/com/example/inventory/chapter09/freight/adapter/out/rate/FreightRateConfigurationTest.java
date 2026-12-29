@@ -3,9 +3,11 @@ package com.example.inventory.chapter09.freight.adapter.out.rate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.inventory.chapter09.freight.application.port.out.LoadFreightRatePort;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
+@Tag("integration")
 class FreightRateConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()

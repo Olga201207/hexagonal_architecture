@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -19,6 +20,7 @@ import org.springframework.util.FileSystemUtils;
  * 10장 코드를 core와 adapter 모듈로 나눠 컴파일한다.
  * 저장소의 구조는 바꾸지 않고, build 디렉터리에 복사한 작은 Gradle 빌드가 같은 소스를 읽는다.
  */
+@Tag("integration")
 class ModuleBoundaryTest {
 
     private static final Path REPOSITORY = Path.of("").toAbsolutePath();

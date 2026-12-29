@@ -8,6 +8,7 @@ import com.example.inventory.chapter08.oneway.application.port.out.LoadWarehouse
 import com.example.inventory.chapter08.oneway.domain.Warehouse;
 import com.example.inventory.chapter08.oneway.domain.WarehouseState;
 import org.hibernate.LazyInitializationException;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 단방향 매핑은 엔티티를 그대로 내보내므로 지연 로딩 문제가 남는다. */
+@Tag("integration")
 @SpringBootTest
 @ActiveProfiles("chapter08")
 class LazyLoadingTest {
