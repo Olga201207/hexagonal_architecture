@@ -6,7 +6,7 @@
 - 기준: Java 21, Spring Boot
 - Gradle 프로젝트 하나를 장마다 키우고, 장은 `com.example.inventory.chapter03`처럼 패키지로 나눈다.
 - 장마다 테스트와 README를 포함한다. README는 해당 장의 패키지 디렉터리에 있다.
-- 장마다 같은 이름의 클래스가 있으므로 `@SpringBootApplication`은 장별 패키지에 두고, 설정도 장별 파일로 나눈다.
+- 장마다 같은 이름의 클래스가 있으므로 `@SpringBootApplication`은 장별 패키지에 두고, 설정도 `application-chapter03.yml`처럼 장별 프로파일로 나눈다. 스프링 컨텍스트를 띄우는 테스트에는 `@ActiveProfiles("chapter03")`처럼 장의 프로파일을 붙인다.
 
 ## 실행
 

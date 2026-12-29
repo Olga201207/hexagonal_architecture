@@ -30,7 +30,8 @@ com.example.inventory
     └── adapter/out/persistence      포트 구현체. 모두 package-private
 ```
 
-스키마와 설정은 `src/main/resources/chapter06`에 있다.
+설정은 `src/main/resources/application-chapter06.yml`에, 스키마는 `src/main/resources/chapter06/migration`에 있다.
+실행 클래스와 테스트가 `chapter06` 프로파일을 켜서 이 설정을 읽는다.
 
 | 책의 개념 | 이 예제 |
 | --- | --- |

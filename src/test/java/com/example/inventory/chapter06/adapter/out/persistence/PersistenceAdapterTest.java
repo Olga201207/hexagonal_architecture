@@ -24,12 +24,14 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @DataJpaTest
+@ActiveProfiles("chapter06")
 @Import({MySqlTestConfiguration.class, StockPersistenceAdapter.class,
         StockTransferPersistenceAdapter.class, StockPersistenceMapper.class})
 class PersistenceAdapterTest {

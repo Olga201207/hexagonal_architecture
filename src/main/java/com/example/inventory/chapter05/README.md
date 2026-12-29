@@ -50,7 +50,7 @@ com.example.inventory
 - **상태 코드는 웹 어댑터만 안다.** 도메인은 `InsufficientStockException`을 던질 뿐이고, `WebExceptionHandler`가 409로 정한다.
 - **`IllegalArgumentException`을 통째로 400으로 바꾸지 않는다.** 서버 버그가 클라이언트 잘못으로 보이기 때문이다. `InvalidCommandException`만 400이고 나머지는 500이다.
 - **검증 예외는 두 종류다.** 핸들러 파라미터에 `@Pattern` 같은 제약이 있으면 본문 오류까지 `HandlerMethodValidationException`으로 모이고, `@Valid` 본문만 있으면 `MethodArgumentNotValidException`이 난다. 둘을 같은 응답 모양으로 맞췄다.
-- **소수 수량을 거절한다.** `chapter05.properties`에서 `accept-float-as-int`를 끄지 않으면 `1.5`가 `1`로 잘려 들어온다.
+- **소수 수량을 거절한다.** `application-chapter05.yml`에서 `accept-float-as-int`를 끄지 않으면 `1.5`가 `1`로 잘려 들어온다.
 - **작업마다 컨트롤러를 나눈다.** 이동 테스트는 이동 포트만, 조회 테스트는 조회 포트만 목으로 만든다.
 
 ## 추측해서 정한 것

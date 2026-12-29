@@ -32,10 +32,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /** 커밋과 롤백을 실제로 일으켜야 하므로 테스트에 {@code @Transactional}을 붙이지 않는다. */
 @SpringBootTest
+@ActiveProfiles("chapter06")
 @Import(MySqlTestConfiguration.class)
 @Timeout(60)
 class TransferStockIntegrationTest {
