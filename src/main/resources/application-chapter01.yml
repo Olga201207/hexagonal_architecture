@@ -1,0 +1,15 @@
+# 1장만 쓰는 설정. chapter01 프로파일을 켤 때만 읽는다.
+spring:
+  datasource:
+    url: jdbc:h2:mem:chapter01;DB_CLOSE_DELAY=-1
+  flyway:
+    enabled: false
+  sql:
+    init:
+      data-locations: classpath:chapter01/data.sql
+  jpa:
+    open-in-view: false
+    # Hibernate가 테이블을 만든 다음에 data.sql을 실행한다.
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: create-drop
