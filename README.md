@@ -4,5 +4,13 @@
 책의 코드를 옮기지 않고, 창고 간 재고 이동 도메인으로 새로 작성한다.
 
 - 기준: Java 21, Spring Boot
-- 장마다 `chapter-03`처럼 디렉터리를 나누고, 각 디렉터리는 독립된 Gradle 빌드다.
-- 장마다 테스트와 README를 포함한다.
+- Gradle 프로젝트 하나를 장마다 키우고, 장은 `com.example.inventory.chapter03`처럼 패키지로 나눈다.
+- 장마다 테스트와 README를 포함한다. README는 해당 장의 패키지 디렉터리에 있다.
+- 장마다 같은 이름의 클래스가 있으므로 `@SpringBootApplication`은 장별 패키지에 두고, 설정도 장별 파일로 나눈다.
+
+## 실행
+
+```bash
+./gradlew build                 # 모든 장의 테스트
+./gradlew bootRun -Pchapter=03  # 한 장의 애플리케이션 실행
+```
