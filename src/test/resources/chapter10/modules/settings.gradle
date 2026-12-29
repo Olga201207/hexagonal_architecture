@@ -1,0 +1,10 @@
+// 10장 코드를 두 모듈로 나눠 컴파일해 보는 빌드. ModuleBoundaryTest가 실행한다.
+rootProject.name = 'chapter10-modules'
+
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+}
+
+include 'core', 'adapter'
