@@ -1,0 +1,88 @@
+diff --git a/src/main/java/com/example/inventory/chapter01/improved/persistence/Stock.java b/src/main/java/com/example/inventory/chapter01/improved/persistence/Stock.java
+index 3ae7b96..b5885bb 100644
+--- a/src/main/java/com/example/inventory/chapter01/improved/persistence/Stock.java
++++ b/src/main/java/com/example/inventory/chapter01/improved/persistence/Stock.java
+@@ -1,6 +1,7 @@
+ package com.example.inventory.chapter01.improved.persistence;
+ 
+ import com.example.inventory.chapter01.shared.InsufficientStockException;
++import com.example.inventory.chapter01.shared.RemovalLimitExceededException;
+ import jakarta.persistence.Column;
+ import jakarta.persistence.Entity;
+ import jakarta.persistence.GeneratedValue;
+@@ -18,6 +19,8 @@ import jakarta.persistence.Version;
+ @Table(name = "improved_stock", uniqueConstraints = @UniqueConstraint(columnNames = {"warehouse_id", "sku"}))
+ public class Stock {
+ 
++    private static final long MAX_REMOVAL = 1_000;
++
+     @Id
+     @GeneratedValue(strategy = GenerationType.IDENTITY)
+     private Long id;
+@@ -54,6 +57,9 @@ public class Stock {
+     /** 이동, 폐기처럼 재고를 줄이는 모든 기능이 쓴다. */
+     public void remove(long quantity) {
+         requirePositive(quantity);
++        if (quantity > MAX_REMOVAL) {
++            throw new RemovalLimitExceededException(warehouseId, sku, quantity, MAX_REMOVAL);
++        }
+         if (onHand < quantity) {
+             throw new InsufficientStockException(warehouseId, sku, quantity, onHand);
+         }
+diff --git a/src/main/java/com/example/inventory/chapter01/shared/RemovalLimitExceededException.java b/src/main/java/com/example/inventory/chapter01/shared/RemovalLimitExceededException.java
+new file mode 100644
+index 0000000..c76af3e
+--- /dev/null
++++ b/src/main/java/com/example/inventory/chapter01/shared/RemovalLimitExceededException.java
+@@ -0,0 +1,9 @@
++package com.example.inventory.chapter01.shared;
++
++public class RemovalLimitExceededException extends RuntimeException {
++
++    public RemovalLimitExceededException(String warehouseId, String sku, long requested, long limit) {
++        super("한 번에 줄일 수 있는 수량을 넘었습니다: 창고=%s, SKU=%s, 요청=%d, 한도=%d"
++                .formatted(warehouseId, sku, requested, limit));
++    }
++}
+diff --git a/src/main/java/com/example/inventory/chapter01/shared/WebExceptionHandler.java b/src/main/java/com/example/inventory/chapter01/shared/WebExceptionHandler.java
+index 3806b4a..8b850f3 100644
+--- a/src/main/java/com/example/inventory/chapter01/shared/WebExceptionHandler.java
++++ b/src/main/java/com/example/inventory/chapter01/shared/WebExceptionHandler.java
+@@ -17,4 +17,9 @@ class WebExceptionHandler {
+     ProblemDetail handle(InsufficientStockException e) {
+         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+     }
++
++    @ExceptionHandler
++    ProblemDetail handle(RemovalLimitExceededException e) {
++        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
++    }
+ }
+diff --git a/src/test/java/com/example/inventory/chapter01/improved/persistence/StockTest.java b/src/test/java/com/example/inventory/chapter01/improved/persistence/StockTest.java
+index d41ec8f..7f1bf64 100644
+--- a/src/test/java/com/example/inventory/chapter01/improved/persistence/StockTest.java
++++ b/src/test/java/com/example/inventory/chapter01/improved/persistence/StockTest.java
+@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
+ import static org.assertj.core.api.Assertions.assertThatThrownBy;
+ 
+ import com.example.inventory.chapter01.shared.InsufficientStockException;
++import com.example.inventory.chapter01.shared.RemovalLimitExceededException;
+ import org.junit.jupiter.api.Test;
+ import org.junit.jupiter.params.ParameterizedTest;
+ import org.junit.jupiter.params.provider.ValueSource;
+@@ -39,4 +40,15 @@ class StockTest {
+     void 음수_재고로는_만들_수_없다() {
+         assertThatThrownBy(() -> new Stock("SEOUL-1", "SKU-1", -1)).isInstanceOf(IllegalArgumentException.class);
+     }
++
++    @Test
++    void 한_번에_1000개까지_뺄_수_있다() {
++        Stock large = new Stock("SEOUL-1", "SKU-1", 5_000);
++
++        assertThatThrownBy(() -> large.remove(1_001)).isInstanceOf(RemovalLimitExceededException.class);
++        assertThat(large.getOnHand()).isEqualTo(5_000);
++
++        large.remove(1_000);
++        assertThat(large.getOnHand()).isEqualTo(4_000);
++    }
+ }

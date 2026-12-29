@@ -1,0 +1,109 @@
+diff --git a/src/main/java/com/example/inventory/chapter01/layered/service/StockService.java b/src/main/java/com/example/inventory/chapter01/layered/service/StockService.java
+index 167e739..e619eb1 100644
+--- a/src/main/java/com/example/inventory/chapter01/layered/service/StockService.java
++++ b/src/main/java/com/example/inventory/chapter01/layered/service/StockService.java
+@@ -3,6 +3,7 @@ package com.example.inventory.chapter01.layered.service;
+ import com.example.inventory.chapter01.layered.persistence.StockEntity;
+ import com.example.inventory.chapter01.layered.persistence.StockEntityRepository;
+ import com.example.inventory.chapter01.shared.InsufficientStockException;
++import com.example.inventory.chapter01.shared.RemovalLimitExceededException;
+ import com.example.inventory.chapter01.shared.StockNotFoundException;
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+@@ -11,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
+ @Service
+ public class StockService {
+ 
++    private static final long MAX_REMOVAL = 1_000;
++
+     private final StockEntityRepository stockRepository;
+ 
+     public StockService(StockEntityRepository stockRepository) {
+@@ -19,6 +22,7 @@ public class StockService {
+ 
+     @Transactional
+     public void transfer(String fromWarehouseId, String toWarehouseId, String sku, long quantity) {
++        checkRemovalLimit(fromWarehouseId, sku, quantity);
+         StockEntity source = find(fromWarehouseId, sku);
+         StockEntity destination = find(toWarehouseId, sku);
+         if (source.getOnHand() < quantity) {
+@@ -37,10 +41,18 @@ public class StockService {
+     /** 파손된 상품을 폐기한다. 일부러 남긴 버그: transfer에 있는 수량 검사를 빠뜨려 재고가 음수가 된다. */
+     @Transactional
+     public void writeOff(String warehouseId, String sku, long quantity) {
++        checkRemovalLimit(warehouseId, sku, quantity);
+         StockEntity stock = find(warehouseId, sku);
+         stock.setOnHand(stock.getOnHand() - quantity);
+     }
+ 
++    /** 재고를 줄이는 메서드마다 잊지 않고 불러야 한다. */
++    private static void checkRemovalLimit(String warehouseId, String sku, long quantity) {
++        if (quantity > MAX_REMOVAL) {
++            throw new RemovalLimitExceededException(warehouseId, sku, quantity, MAX_REMOVAL);
++        }
++    }
++
+     private StockEntity find(String warehouseId, String sku) {
+         return stockRepository.findByWarehouseIdAndSku(warehouseId, sku)
+                 .orElseThrow(() -> new StockNotFoundException(warehouseId, sku));
+diff --git a/src/main/java/com/example/inventory/chapter01/shared/RemovalLimitExceededException.java b/src/main/java/com/example/inventory/chapter01/shared/RemovalLimitExceededException.java
+new file mode 100644
+index 0000000..c76af3e
+--- /dev/null
++++ b/src/main/java/com/example/inventory/chapter01/shared/RemovalLimitExceededException.java
+@@ -0,0 +1,9 @@
++package com.example.inventory.chapter01.shared;
++
++public class RemovalLimitExceededException extends RuntimeException {
++
++    public RemovalLimitExceededException(String warehouseId, String sku, long requested, long limit) {
++        super("한 번에 줄일 수 있는 수량을 넘었습니다: 창고=%s, SKU=%s, 요청=%d, 한도=%d"
++                .formatted(warehouseId, sku, requested, limit));
++    }
++}
+diff --git a/src/main/java/com/example/inventory/chapter01/shared/WebExceptionHandler.java b/src/main/java/com/example/inventory/chapter01/shared/WebExceptionHandler.java
+index 3806b4a..8b850f3 100644
+--- a/src/main/java/com/example/inventory/chapter01/shared/WebExceptionHandler.java
++++ b/src/main/java/com/example/inventory/chapter01/shared/WebExceptionHandler.java
+@@ -17,4 +17,9 @@ class WebExceptionHandler {
+     ProblemDetail handle(InsufficientStockException e) {
+         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+     }
++
++    @ExceptionHandler
++    ProblemDetail handle(RemovalLimitExceededException e) {
++        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
++    }
+ }
+diff --git a/src/test/java/com/example/inventory/chapter01/layered/service/StockServiceTest.java b/src/test/java/com/example/inventory/chapter01/layered/service/StockServiceTest.java
+index a40ac54..44dd545 100644
+--- a/src/test/java/com/example/inventory/chapter01/layered/service/StockServiceTest.java
++++ b/src/test/java/com/example/inventory/chapter01/layered/service/StockServiceTest.java
+@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
+ import com.example.inventory.chapter01.layered.persistence.StockEntity;
+ import com.example.inventory.chapter01.layered.persistence.StockEntityRepository;
+ import com.example.inventory.chapter01.shared.InsufficientStockException;
++import com.example.inventory.chapter01.shared.RemovalLimitExceededException;
+ import java.util.Optional;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+@@ -40,4 +41,19 @@ class StockServiceTest {
+ 
+         assertThat(seoul.getOnHand()).isEqualTo(-2);
+     }
++
++    @Test
++    void 이동과_폐기는_한_번에_1000개까지다() {
++        seoul.setOnHand(5_000);
++
++        assertThatThrownBy(() -> service.transfer("SEOUL-1", "BUSAN-1", "SKU-1", 1_001))
++                .isInstanceOf(RemovalLimitExceededException.class);
++        assertThatThrownBy(() -> service.writeOff("SEOUL-1", "SKU-1", 1_001))
++                .isInstanceOf(RemovalLimitExceededException.class);
++        assertThat(seoul.getOnHand()).isEqualTo(5_000);
++
++        service.transfer("SEOUL-1", "BUSAN-1", "SKU-1", 1_000);
++        service.writeOff("SEOUL-1", "SKU-1", 1_000);
++        assertThat(seoul.getOnHand()).isEqualTo(3_000);
++    }
+ }

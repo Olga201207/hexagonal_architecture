@@ -1,0 +1,125 @@
+diff --git a/src/main/java/com/example/inventory/chapter12/notice/persistence/Notice.java b/src/main/java/com/example/inventory/chapter12/notice/persistence/Notice.java
+index 211b5ec..4d922b7 100644
+--- a/src/main/java/com/example/inventory/chapter12/notice/persistence/Notice.java
++++ b/src/main/java/com/example/inventory/chapter12/notice/persistence/Notice.java
+@@ -26,17 +26,21 @@ public class Notice {
+     @Column(nullable = false)
+     private LocalDate expiresOn;
+ 
++    @Column(length = 200)
++    private String memo;
++
+     protected Notice() {
+     }
+ 
+-    public Notice(String title, String body, LocalDate expiresOn) {
+-        edit(title, body, expiresOn);
++    public Notice(String title, String body, LocalDate expiresOn, String memo) {
++        edit(title, body, expiresOn, memo);
+     }
+ 
+-    public void edit(String title, String body, LocalDate expiresOn) {
++    public void edit(String title, String body, LocalDate expiresOn, String memo) {
+         this.title = title;
+         this.body = body;
+         this.expiresOn = expiresOn;
++        this.memo = memo;
+     }
+ 
+     public Long getId() {
+@@ -54,4 +58,8 @@ public class Notice {
+     public LocalDate getExpiresOn() {
+         return expiresOn;
+     }
++
++    public String getMemo() {
++        return memo;
++    }
+ }
+diff --git a/src/main/java/com/example/inventory/chapter12/notice/service/NoticeForm.java b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeForm.java
+index 63048d6..980600f 100644
+--- a/src/main/java/com/example/inventory/chapter12/notice/service/NoticeForm.java
++++ b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeForm.java
+@@ -13,6 +13,8 @@ public record NoticeForm(
+         @NotBlank(message = "필수입니다.")
+         @Size(max = 2000, message = "2,000자까지입니다.") String body,
+ 
+-        @NotNull(message = "필수입니다.") LocalDate expiresOn
++        @NotNull(message = "필수입니다.") LocalDate expiresOn,
++
++        @Size(max = 200, message = "200자까지입니다.") String memo
+ ) {
+ }
+diff --git a/src/main/java/com/example/inventory/chapter12/notice/service/NoticeService.java b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeService.java
+index 7117ace..48f0177 100644
+--- a/src/main/java/com/example/inventory/chapter12/notice/service/NoticeService.java
++++ b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeService.java
+@@ -38,12 +38,12 @@ public class NoticeService {
+     }
+ 
+     public NoticeView create(NoticeForm form) {
+-        return NoticeView.from(noticeRepository.save(new Notice(form.title(), form.body(), form.expiresOn())));
++        return NoticeView.from(noticeRepository.save(new Notice(form.title(), form.body(), form.expiresOn(), form.memo())));
+     }
+ 
+     public NoticeView edit(long id, NoticeForm form) {
+         Notice notice = find(id);
+-        notice.edit(form.title(), form.body(), form.expiresOn());
++        notice.edit(form.title(), form.body(), form.expiresOn(), form.memo());
+         return NoticeView.from(notice);
+     }
+ 
+diff --git a/src/main/java/com/example/inventory/chapter12/notice/service/NoticeView.java b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeView.java
+index 76d56b7..e91cc15 100644
+--- a/src/main/java/com/example/inventory/chapter12/notice/service/NoticeView.java
++++ b/src/main/java/com/example/inventory/chapter12/notice/service/NoticeView.java
+@@ -4,9 +4,10 @@ import com.example.inventory.chapter12.notice.persistence.Notice;
+ import java.time.LocalDate;
+ 
+ /** 응답 본문을 겸하는 출력. 엔티티를 그대로 내보내면 컬럼을 바꿀 때 API도 함께 바뀐다. */
+-public record NoticeView(long id, String title, String body, LocalDate expiresOn) {
++public record NoticeView(long id, String title, String body, LocalDate expiresOn, String memo) {
+ 
+     static NoticeView from(Notice notice) {
+-        return new NoticeView(notice.getId(), notice.getTitle(), notice.getBody(), notice.getExpiresOn());
++        return new NoticeView(
++                notice.getId(), notice.getTitle(), notice.getBody(), notice.getExpiresOn(), notice.getMemo());
+     }
+ }
+diff --git a/src/main/resources/chapter12/migration/V12_2__add_notice_memo.sql b/src/main/resources/chapter12/migration/V12_2__add_notice_memo.sql
+new file mode 100644
+index 0000000..cf2a755
+--- /dev/null
++++ b/src/main/resources/chapter12/migration/V12_2__add_notice_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE notice ADD COLUMN memo VARCHAR(200) NULL;
+diff --git a/src/test/java/com/example/inventory/chapter12/Chapter12ApplicationTest.java b/src/test/java/com/example/inventory/chapter12/Chapter12ApplicationTest.java
+index efb3ef5..cb11e3f 100644
+--- a/src/test/java/com/example/inventory/chapter12/Chapter12ApplicationTest.java
++++ b/src/test/java/com/example/inventory/chapter12/Chapter12ApplicationTest.java
+@@ -90,4 +90,13 @@ class Chapter12ApplicationTest {
+                 {"title": "%s", "body": "토요일 02시부터 04시까지", "expiresOn": "2999-12-31"}
+                 """.formatted(title);
+     }
++
++    @Test
++    void 공지의_메모를_저장하고_응답에_담는다() {
++        assertThat(mvc.post().uri("/notices").contentType(MediaType.APPLICATION_JSON).content("""
++                {"title": "정기 점검", "body": "본문", "expiresOn": "2999-12-31", "memo": "야간조에도 전달"}
++                """)).hasStatus(HttpStatus.CREATED)
++                .bodyJson().extractingPath("$.memo").isEqualTo("야간조에도 전달");
++        assertThat(jdbc.queryForObject("SELECT memo FROM notice", String.class)).isEqualTo("야간조에도 전달");
++    }
+ }
+diff --git a/src/test/java/com/example/inventory/chapter12/notice/service/NoticeServiceTest.java b/src/test/java/com/example/inventory/chapter12/notice/service/NoticeServiceTest.java
+index e55be6a..4a6f94d 100644
+--- a/src/test/java/com/example/inventory/chapter12/notice/service/NoticeServiceTest.java
++++ b/src/test/java/com/example/inventory/chapter12/notice/service/NoticeServiceTest.java
+@@ -49,6 +49,6 @@ class NoticeServiceTest {
+     }
+ 
+     private void save(String title, LocalDate expiresOn) {
+-        noticeRepository.save(new Notice(title, "본문", expiresOn));
++        noticeRepository.save(new Notice(title, "본문", expiresOn, null));
+     }
+ }
