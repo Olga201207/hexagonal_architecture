@@ -1,0 +1,15 @@
+// 어댑터. core를 알지만 core는 이 모듈을 모른다.
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation project(':core')
+    implementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+}
+
+sourceSets.main.java {
+    srcDir "${sourceRoot}/src/main/java"
+    include 'com/example/inventory/chapter10/*/adapter/**'
+}

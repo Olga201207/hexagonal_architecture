@@ -1,0 +1,10 @@
+# 10장만 쓰는 설정. chapter10 프로파일을 켤 때만 읽는다.
+spring:
+  datasource:
+    url: jdbc:h2:mem:chapter10;DB_CLOSE_DELAY=-1
+  flyway:
+    enabled: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop

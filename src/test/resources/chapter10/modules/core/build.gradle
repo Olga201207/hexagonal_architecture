@@ -1,0 +1,23 @@
+// domain과 application. 웹과 JPA 라이브러리가 없으므로 import하면 컴파일되지 않는다.
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
+    implementation 'org.springframework:spring-context'
+    implementation 'org.springframework:spring-tx'
+}
+
+sourceSets.main.java {
+    srcDir "${sourceRoot}/src/main/java"
+    include 'com/example/inventory/chapter04/domain/**'
+    include 'com/example/inventory/chapter10/*/domain/**'
+    include 'com/example/inventory/chapter10/*/application/**'
+
+    // 일부러 어긴 코드를 하나 섞는다. 예: -Pviolation=CoreUsingAdapter
+    if (project.hasProperty('violation')) {
+        srcDir "${rootDir}/violations"
+        include "${project.property('violation')}.java"
+    }
+}

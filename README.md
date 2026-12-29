@@ -14,3 +14,6 @@
 ./gradlew build                 # 모든 장의 테스트
 ./gradlew bootRun -Pchapter=03  # 한 장의 애플리케이션 실행
 ```
+
+6장 테스트는 MySQL 컨테이너를 띄우므로 Docker가 필요하다.
+PR과 `main`에서는 GitHub Actions가 같은 빌드를 실행한다. 병합을 막는 설정은 [10장 README](src/main/java/com/example/inventory/chapter10/README.md#ci)에 있다.
